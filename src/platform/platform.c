@@ -9,14 +9,27 @@
 static SDL_Window *sWindow;
 static SDL_GLContext sContext;
 
-/* ---- the controls (platform.h): the actions' keys, as the scripts read them (keys.fs) ---- */
-static const SDL_Scancode kActions[] = {
-    SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D,   /* the d-pad's second keys (and the stick) */
-    SDL_SCANCODE_C, SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_V,   /* circle, cross, square, triangle */
-    SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_1, SDL_SCANCODE_3,   /* L1, R1, L2, R2 */
-    SDL_SCANCODE_RETURN, SDL_SCANCODE_TAB,                            /* start, select */
+/* ---- controls: the scancodes scripts read, and their default physical keys ---- */
+static const SDL_Scancode kActionKeys[] = {
+    SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+    SDL_SCANCODE_C, SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_V,
+    SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_1, SDL_SCANCODE_3,
+    SDL_SCANCODE_RETURN, SDL_SCANCODE_TAB,
 };
-#define ACTIONS (int)(sizeof(kActions) / sizeof(kActions[0]))
+static const SDL_Scancode kDefaultBindings[] = {
+    SDL_SCANCODE_W, SDL_SCANCODE_S, SDL_SCANCODE_A, SDL_SCANCODE_D,
+    SDL_SCANCODE_C, SDL_SCANCODE_X, SDL_SCANCODE_Z, SDL_SCANCODE_V,
+    SDL_SCANCODE_Q, SDL_SCANCODE_E, SDL_SCANCODE_1, SDL_SCANCODE_3,
+    SDL_SCANCODE_RETURN, SDL_SCANCODE_TAB,
+};
+static const SDL_Scancode kSecondBindings[] = {
+    SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT,
+    SDL_SCANCODE_BACKSPACE, SDL_SCANCODE_SPACE,
+    SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+    SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+    SDL_SCANCODE_UNKNOWN, SDL_SCANCODE_UNKNOWN,
+};
+#define ACTIONS (int)(sizeof(kActionKeys) / sizeof(kActionKeys[0]))
 static SDL_Scancode sBinding[ACTIONS][2];
 static int sBindNext = -1;   /* the action the next key is bound to (-1 none) */
 
@@ -24,15 +37,13 @@ void platform_bindings_reset(void) {
     int i;
 
     for (i = 0; i < ACTIONS; i++) {
-        sBinding[i][0] = kActions[i];
-        sBinding[i][1] = kActions[i] == SDL_SCANCODE_X   ? SDL_SCANCODE_SPACE
-                         : kActions[i] == SDL_SCANCODE_C ? SDL_SCANCODE_BACKSPACE   /* (as hg: native/platform/input.c) */
-                                                         : SDL_SCANCODE_UNKNOWN;
+        sBinding[i][0] = kDefaultBindings[i];
+        sBinding[i][1] = kSecondBindings[i];
     }
 }
 
 int platform_actions(void) { return ACTIONS; }
-SDL_Scancode platform_action_key(int i) { return i >= 0 && i < ACTIONS ? kActions[i] : SDL_SCANCODE_UNKNOWN; }
+SDL_Scancode platform_action_key(int i) { return i >= 0 && i < ACTIONS ? kActionKeys[i] : SDL_SCANCODE_UNKNOWN; }
 SDL_Scancode platform_binding(int i, int which) {
     return i >= 0 && i < ACTIONS && (which == 0 || which == 1) ? sBinding[i][which] : SDL_SCANCODE_UNKNOWN;
 }
@@ -76,7 +87,7 @@ static int is_action_key(SDL_Scancode k) {
     int i;
 
     for (i = 0; i < ACTIONS; i++) {
-        if (kActions[i] == k) {
+        if (kActionKeys[i] == k) {
             return 1;
         }
     }
@@ -90,7 +101,7 @@ static void key_pressed(Input *in, SDL_Scancode k) {
     in->typed[k] = true;
     for (i = 0; i < ACTIONS; i++) {
         if (sBinding[i][0] == k || sBinding[i][1] == k) {
-            in->pressed[kActions[i]] = true;
+            in->pressed[kActionKeys[i]] = true;
         }
     }
     if (!is_action_key(k)) {
@@ -360,7 +371,7 @@ void platform_poll(Input *in) {
         for (k = 0; k < ACTIONS; k++) {   /* (an action held: either of its keys) */
             if ((sBinding[k][0] != SDL_SCANCODE_UNKNOWN && kb[sBinding[k][0]]) ||
                 (sBinding[k][1] != SDL_SCANCODE_UNKNOWN && kb[sBinding[k][1]])) {
-                sHeld[kActions[k]] = true;
+                sHeld[kActionKeys[k]] = true;
             }
         }
         in->keys = sHeld;
