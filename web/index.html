@@ -177,6 +177,26 @@
       },
       canvas: canvasElement,
       setStatus,
+      onRuntimeInitialized() {
+        /* Movies are intentionally omitted from the browser data package. The library
+           manifest still lists them, so remove only those unavailable entries before
+           the C startup validator checks the bundled library. */
+        try {
+          const path = "/library/manifest.txt";
+          const manifest = FS.readFile(path, { encoding: "utf8" });
+          const lines = manifest.split(/\\r?\\n/);
+          const kept = lines.filter(line => !/^file [0-9]+ movies\\//.test(line));
+          const skipped = lines.length - kept.length;
+          if (skipped) {
+            FS.writeFile(path, kept.join("\\n"));
+            console.info(`OpenMizzurna: skipped ${skipped} movie entries omitted from the web build.`);
+          }
+        } catch (error) {
+          console.error("OpenMizzurna: could not prepare the bundled library manifest.", error);
+          showError("Game library error — open the browser console for details.");
+          throw error;
+        }
+      },
       totalDependencies: 0,
       monitorRunDependencies(left) {
         this.totalDependencies = Math.max(this.totalDependencies, left);
