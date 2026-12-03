@@ -35,10 +35,9 @@ void platform_mouse_capture(int on);
 void platform_fullscreen(int on);
 int platform_is_fullscreen(void);
 
-/* ---- the controls: each of the game's actions is a key the scripts read (W, C, X ...: keys.fs),
- * held while either of the two keys bound to it is (the default: the key itself, and Space for X,
- * Backspace for C). Keys no action uses reach the scripts as they are; the actions' own keys only
- * through their bindings. The gamepad is not bound: the PS2's layout. ---- */
+/* ---- the controls: each action has a script key (arrows, C, X ...: keys.fs) and up to two
+ * physical bindings. Defaults: W/S/A/D and Up/Down/Left/Right for movement; the other keys are
+ * the same as their script key, with Space for X and Backspace for C. The gamepad keeps the PS2 layout. ---- */
 int platform_actions(void);                        /* how many */
 SDL_Scancode platform_action_key(int i);           /* the key the scripts read for action i */
 SDL_Scancode platform_binding(int i, int which);   /* its first (0) or second (1) key; 0 none */

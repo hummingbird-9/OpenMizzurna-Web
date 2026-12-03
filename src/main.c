@@ -33,6 +33,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#ifdef __EMSCRIPTEN__
+#include <emscripten.h>
+#endif
+
 #define MAX_EVALS 16
 #define MAX_NAMED_MODS 16
 
@@ -180,14 +184,107 @@ static int run_test(Engine *e, const char *test) {
     return forth_include(e->forth, test) != 0 ? 1 : sTestStatus;
 }
 
+
+typedef struct MainLoop {
+    Engine *engine;
+    Uint64 last;
+    Uint64 lag;
+    Uint64 tick_ns;
+    long frame;
+    long frame_limit;
+    int typing;
+} MainLoop;
+
+static MainLoop sMainLoop;
+static const bool kNoKeys[SDL_SCANCODE_COUNT];
+
+static int main_loop_step(void) {
+    Engine *e = sMainLoop.engine;
+    Uint64 now;
+    int ticks = 0;
+
+    if (forth_bye(e->forth)) {
+        return 0;
+    }
+    now = SDL_GetTicksNS();
+    platform_poll(&e->input);
+    if (e->input.quit) {
+        return 0;
+    }
+    if (e->input.fullscreen_toggle) {
+        platform_fullscreen(!platform_is_fullscreen());
+    }
+    if (e->input.pressed[SDL_SCANCODE_GRAVE]) {   /* ` opens and shuts the console */
+        e->console.open = !e->console.open;
+        e->input.pressed[SDL_SCANCODE_GRAVE] = false;
+    }
+    if (e->console.open != sMainLoop.typing) {
+        sMainLoop.typing = e->console.open;
+        platform_text_input(sMainLoop.typing);
+    }
+    if (e->console.open) {   /* (the game sees no keys while typing) */
+        console_update(&e->console, &e->input, e->forth);
+        e->input.keys = kNoKeys;
+        memset(e->input.pressed, 0, sizeof(e->input.pressed));
+    }
+
+    /* fixed ticks: as many as real time asks for (at least one a frame in --frames runs) */
+    sMainLoop.lag += now - sMainLoop.last;
+    sMainLoop.last = now;
+    if (sMainLoop.frame_limit > 0 && sMainLoop.lag < sMainLoop.tick_ns) {
+        sMainLoop.lag = sMainLoop.tick_ns;
+    }
+    while (sMainLoop.lag >= sMainLoop.tick_ns && ticks < 4) {
+        engine_tick(e);
+        memset(e->input.pressed, 0, sizeof(e->input.pressed));   /* (presses count once) */
+        sMainLoop.lag -= sMainLoop.tick_ns;
+        ticks++;
+    }
+    if (ticks == 4) {
+        sMainLoop.lag = 0;   /* (far behind - a stall: don't try to catch up) */
+    }
+    if (e->reboot) {   /* back to the title (or an ending): the scripts' world afresh, as the original's sessions */
+        e->reboot = 0;
+        au_all_off();
+        au_xa_stop();
+        movie_close();
+        mactor_reset();
+        forth_free(e->forth);
+        e->ntick_hooks = e->ndraw_hooks = 0;
+        memset(e->held, 0, sizeof(e->held));
+        if (!start_scripts(e)) {
+            e->console.open = 1;
+        }
+    }
+    e->step_blend = (float)sMainLoop.lag / (float)sMainLoop.tick_ns;
+    draw(e);
+    if (sMainLoop.frame_limit > 0 && ++sMainLoop.frame >= sMainLoop.frame_limit) {
+        return 0;
+    }
+    return 1;
+}
+
+static void shutdown_game(Engine *e) {
+    au_quit();
+    forth_free(e->forth);
+    render_shutdown();
+    platform_close();
+}
+
+#ifdef __EMSCRIPTEN__
+static void browser_main_loop(void *unused) {
+    (void)unused;
+    if (!main_loop_step()) {
+        emscripten_cancel_main_loop();
+        shutdown_game(sMainLoop.engine);
+    }
+}
+#endif
+
 int main(int argc, char **argv) {
-    static const bool kNoKeys[SDL_SCANCODE_COUNT];
     Engine *e = &gEngine;
     Options opt;
-    Uint64 last, lag = 0;
-    const Uint64 tick_ns = 1000000000ull / STEPS_PER_SECOND;
-    long frame = 0;
-    int typing = 0, i, status = 0;
+    int i, status = 0;
 
     if (!parse_options(argc, argv, &opt)) {
         return 2;
@@ -221,71 +318,25 @@ int main(int argc, char **argv) {
         goto done;
     }
 
-    last = SDL_GetTicksNS();
-    while (!forth_bye(e->forth)) {
-        Uint64 now = SDL_GetTicksNS();
-        int ticks = 0;
-
-        platform_poll(&e->input);
-        if (e->input.quit) {
-            break;
-        }
-        if (e->input.fullscreen_toggle) {
-            platform_fullscreen(!platform_is_fullscreen());
-        }
-        if (e->input.pressed[SDL_SCANCODE_GRAVE]) {   /* ` opens and shuts the console */
-            e->console.open = !e->console.open;
-            e->input.pressed[SDL_SCANCODE_GRAVE] = false;
-        }
-        if (e->console.open != typing) {
-            typing = e->console.open;
-            platform_text_input(typing);
-        }
-        if (e->console.open) {   /* (the game sees no keys while typing) */
-            console_update(&e->console, &e->input, e->forth);
-            e->input.keys = kNoKeys;
-            memset(e->input.pressed, 0, sizeof(e->input.pressed));
-        }
-
-        /* fixed ticks: as many as real time asks for (at least one a frame in --frames runs) */
-        lag += now - last;
-        last = now;
-        if (opt.frames > 0 && lag < tick_ns) {
-            lag = tick_ns;
-        }
-        while (lag >= tick_ns && ticks < 4) {
-            engine_tick(e);
-            memset(e->input.pressed, 0, sizeof(e->input.pressed));   /* (presses count once) */
-            lag -= tick_ns;
-            ticks++;
-        }
-        if (ticks == 4) {
-            lag = 0;   /* (far behind - a stall: don't try to catch up) */
-        }
-        if (e->reboot) {   /* back to the title (or an ending): the scripts' world afresh, as the original's sessions */
-            e->reboot = 0;
-            au_all_off();
-            au_xa_stop();
-            movie_close();
-            mactor_reset();
-            forth_free(e->forth);
-            e->ntick_hooks = e->ndraw_hooks = 0;
-            memset(e->held, 0, sizeof(e->held));
-            if (!start_scripts(e)) {
-                e->console.open = 1;
-            }
-        }
-        e->step_blend = (float)lag / (float)tick_ns;   /* (drawing every display frame: vsync paces it) */
-        draw(e);
-        if (opt.frames > 0 && ++frame >= opt.frames) {
-            break;
-        }
+    sMainLoop.engine = e;
+    sMainLoop.last = SDL_GetTicksNS();
+    sMainLoop.lag = 0;
+    sMainLoop.tick_ns = 1000000000ull / STEPS_PER_SECOND;
+    sMainLoop.frame = 0;
+    sMainLoop.frame_limit = opt.frames;
+    sMainLoop.typing = 0;
+#ifdef __EMSCRIPTEN__
+    /* Let SDL present at the browser's requestAnimationFrame cadence and return control
+     * to the browser between frames so input, audio and WebGL remain responsive. */
+    emscripten_set_main_loop_arg(browser_main_loop, NULL, 0, 1);
+    goto done;
+#else
+    while (main_loop_step()) {
     }
+    goto done;
+#endif
 
 done:
-    au_quit();
-    forth_free(e->forth);
-    render_shutdown();
-    platform_close();
+    shutdown_game(e);
     return status;
 }
