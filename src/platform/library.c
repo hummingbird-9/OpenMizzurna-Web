@@ -470,6 +470,12 @@ static int library_ok(char *why, size_t n) {
                 ok = 0;
             }
         } else if (sscanf(line, "file %lld %999[^\n]", &size, rel) == 2) {
+#ifdef __EMSCRIPTEN__
+            /* The web bundle deliberately omits movies (movie playback is unavailable there). */
+            if (strncmp(rel, "movies/", sizeof("movies/") - 1) == 0) {
+                continue;
+            }
+#endif
             snprintf(file, sizeof(file), "%s%s", library_dir(), rel);
             if (!SDL_GetPathInfo(file, &info) || (long long)info.size != size) {
                 snprintf(why, n, "the library's %s is missing or damaged", rel);
@@ -617,6 +623,11 @@ int library_choose(int headless) {
     if (library_ok(why, sizeof(why))) {
         return 1;
     }
+#ifdef __EMSCRIPTEN__
+    /* A browser build has no local disc picker: its library must be bundled with the page. */
+    fprintf(stderr, "openmizzurna: bundled browser library is incomplete (%s)\n", why);
+    return 0;
+#else
     if (headless) {
         fprintf(stderr, "openmizzurna: %s - import the disc first (openmizzurna --import <disc.cue>)\n", why);
         return 0;
@@ -626,4 +637,5 @@ int library_choose(int headless) {
         return 0;
     }
     return library_ok(why, sizeof(why));
+#endif
 }
