@@ -50,11 +50,11 @@ static struct {
 } R;
 
 static const char *kVertex2D =
-    "#version 460 core\n"
+    "#version 300 es\nprecision highp float;\n"
     "layout(location = 0) in vec2 pos;\n"
     "layout(location = 1) in vec2 uv;\n"
     "layout(location = 2) in vec4 color;\n"
-    "layout(location = 0) uniform vec2 screen;   /* the window size in pixels */\n"
+    "uniform vec2 screen;   /* the window size in pixels */\n"
     "out vec2 v_uv;\n"
     "out vec4 v_color;\n"
     "void main() {\n"
@@ -64,10 +64,10 @@ static const char *kVertex2D =
     "}\n";
 
 static const char *kFragment2D =
-    "#version 460 core\n"
+    "#version 300 es\nprecision highp float;\n"
     "in vec2 v_uv;\n"
     "in vec4 v_color;\n"
-    "layout(binding = 0) uniform sampler2D image;\n"
+    "uniform sampler2D image;\n"
     "uniform int ps;\n"   /* 0 as usual; 1 the PlayStation's add, 2 its half (blending: one, one minus alpha);
                            * 3 its opaque: every texel but 0 solid */
     "out vec4 color;\n"
@@ -164,7 +164,7 @@ int render_init(void) {
     static const uint8_t kWhite[4] = {0xFF, 0xFF, 0xFF, 0xFF};
 
     R.program = link(kVertex2D, kFragment2D);
-    R.loc_screen = 0;   /* (its layout location) */
+    R.loc_screen = glGetUniformLocation(R.program, "screen");
     R.loc_ps = glGetUniformLocation(R.program, "ps");
     R.verts = malloc(sizeof(Vertex2D) * 6 * MAX_QUADS);
     glCreateBuffers(1, &R.vbo);

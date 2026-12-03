@@ -80,6 +80,24 @@ add_executable(openmizzurna
 target_link_libraries(openmizzurna PRIVATE omdata)
 target_include_directories(openmizzurna PRIVATE src/third_party)
 target_link_libraries(openmizzurna PRIVATE clankforth mactor SDL3::SDL3 m)
+
+if(EMSCRIPTEN)
+    set_target_properties(openmizzurna PROPERTIES SUFFIX ".html")
+    target_sources(openmizzurna PRIVATE src/platform/gl_web.c)
+    target_link_options(openmizzurna PRIVATE
+        "-sMIN_WEBGL_VERSION=2"
+        "-sMAX_WEBGL_VERSION=2"
+        "-sFULL_ES3=1"
+        "-sASYNCIFY"
+        "-sALLOW_MEMORY_GROWTH=1"
+        "-sINITIAL_HEAP=256MB"
+        "-sMAXIMUM_MEMORY=2048MB"
+        "-sLZ4=1"
+        "-sFORCE_FILESYSTEM=1"
+        "SHELL:--preload-file ${CMAKE_CURRENT_BINARY_DIR}/library@/library"
+        "SHELL:--preload-file ${CMAKE_CURRENT_SOURCE_DIR}/scripts@/scripts"
+    )
+endif()
 target_compile_definitions(openmizzurna PRIVATE "OM_SCRIPT_DIR=\"${SCRIPT_DIR}\"" "OM_VERSION=\"${OM_VERSION}\"")
 
 # the game's own tests: tests/<subsystem>/test_*.fs, run headless inside the game

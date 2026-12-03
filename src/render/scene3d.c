@@ -116,7 +116,7 @@ static struct {
 } S;
 
 static const char *kVS =
-    "#version 460 core\n"
+    "#version 300 es\nprecision highp float;\n"
     "#define GTE_MAX 1.9921875\n"   /* (the lighting's result: 255 over the colours' 128) */
     "#define MODEL_UNITS 256.0\n"   /* (glTF's units in the models') */
     "layout(location = 0) in vec3 a_pos;\n"
@@ -153,10 +153,10 @@ static const char *kVS =
     "}\n";
 
 static const char *kFS =
-    "#version 460 core\n"
+    "#version 300 es\nprecision highp float;\n"
     "in vec4 v_color;\n"
     "in vec2 v_uv;\n"
-    "layout(binding = 0) uniform sampler2D image;\n"
+    "uniform sampler2D image;\n"
     "uniform int textured;\n"
     "uniform int pass;\n"      /* 0 the solid texels, 1 the blending ones */
     "uniform int semi;\n"      /* the polygon is semi-transparent */

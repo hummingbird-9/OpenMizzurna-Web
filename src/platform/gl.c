@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <stdio.h>
 
+#ifndef __EMSCRIPTEN__
 #define GL_DEFINE(type, name) type p_##name;
 GL_FUNCTIONS(GL_DEFINE)
 #undef GL_DEFINE
@@ -35,6 +36,10 @@ void gl_debug_output(void) {
     glEnable(GL_DEBUG_OUTPUT_SYNCHRONOUS);
     glDebugMessageCallback(debug_message, NULL);
 }
+#else
+int gl_load(void) { return 1; }
+void gl_debug_output(void) { }
+#endif
 
 static GLuint shader(GLenum type, const char *src, const char *name) {
     GLuint s = glCreateShader(type);

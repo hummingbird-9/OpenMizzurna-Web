@@ -3,6 +3,87 @@
 #ifndef GL_H
 #define GL_H
 
+#ifdef __EMSCRIPTEN__
+#include <GLES3/gl3.h>
+#include <stdint.h>
+
+#ifndef GL_DYNAMIC_STORAGE_BIT
+#define GL_DYNAMIC_STORAGE_BIT 0x0100
+#endif
+
+/* OpenGL 4.5 direct-state-access compatibility functions implemented with GLES 3. */
+void om_glProgramUniform1i(GLuint, GLint, GLint);
+void om_glProgramUniform1f(GLuint, GLint, GLfloat);
+void om_glProgramUniform2f(GLuint, GLint, GLfloat, GLfloat);
+void om_glProgramUniform3f(GLuint, GLint, GLfloat, GLfloat, GLfloat);
+void om_glProgramUniform4f(GLuint, GLint, GLfloat, GLfloat, GLfloat, GLfloat);
+void om_glProgramUniformMatrix4fv(GLuint, GLint, GLsizei, GLboolean, const GLfloat *);
+void om_glProgramUniform1fv(GLuint, GLint, GLsizei, const GLfloat *);
+void om_glProgramUniform3fv(GLuint, GLint, GLsizei, const GLfloat *);
+void om_glProgramUniform4fv(GLuint, GLint, GLsizei, const GLfloat *);
+
+void om_glCreateBuffers(GLsizei, GLuint *);
+void om_glNamedBufferStorage(GLuint, GLsizeiptr, const void *, GLbitfield);
+void om_glNamedBufferData(GLuint, GLsizeiptr, const void *, GLenum);
+void om_glNamedBufferSubData(GLuint, GLintptr, GLsizeiptr, const void *);
+
+void om_glCreateVertexArrays(GLsizei, GLuint *);
+void om_glEnableVertexArrayAttrib(GLuint, GLuint);
+void om_glVertexArrayAttribFormat(GLuint, GLuint, GLint, GLenum, GLboolean, GLuint);
+void om_glVertexArrayAttribBinding(GLuint, GLuint, GLuint);
+void om_glVertexArrayVertexBuffer(GLuint, GLuint, GLuint, GLintptr, GLsizei);
+
+void om_glCreateTextures(GLenum, GLsizei, GLuint *);
+void om_glTextureStorage2D(GLuint, GLsizei, GLenum, GLsizei, GLsizei);
+void om_glTextureSubImage2D(GLuint, GLint, GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, const void *);
+void om_glTextureParameteri(GLuint, GLenum, GLint);
+void om_glTextureParameterf(GLuint, GLenum, GLfloat);
+void om_glBindTextureUnit(GLuint, GLuint);
+void om_glGenerateTextureMipmap(GLuint);
+
+void om_glClearNamedFramebufferfv(GLuint, GLenum, GLint, const GLfloat *);
+void om_glClearNamedFramebufferfi(GLuint, GLenum, GLint, GLfloat, GLint);
+void om_glReadnPixels(GLint, GLint, GLsizei, GLsizei, GLenum, GLenum, GLsizei, void *);
+
+#define glProgramUniform1i om_glProgramUniform1i
+#define glProgramUniform1f om_glProgramUniform1f
+#define glProgramUniform2f om_glProgramUniform2f
+#define glProgramUniform3f om_glProgramUniform3f
+#define glProgramUniform4f om_glProgramUniform4f
+#define glProgramUniformMatrix4fv om_glProgramUniformMatrix4fv
+#define glProgramUniform1fv om_glProgramUniform1fv
+#define glProgramUniform3fv om_glProgramUniform3fv
+#define glProgramUniform4fv om_glProgramUniform4fv
+
+#define glCreateBuffers om_glCreateBuffers
+#define glNamedBufferStorage om_glNamedBufferStorage
+#define glNamedBufferData om_glNamedBufferData
+#define glNamedBufferSubData om_glNamedBufferSubData
+
+#define glCreateVertexArrays om_glCreateVertexArrays
+#define glEnableVertexArrayAttrib om_glEnableVertexArrayAttrib
+#define glVertexArrayAttribFormat om_glVertexArrayAttribFormat
+#define glVertexArrayAttribBinding om_glVertexArrayAttribBinding
+#define glVertexArrayVertexBuffer om_glVertexArrayVertexBuffer
+
+#define glCreateTextures om_glCreateTextures
+#define glTextureStorage2D om_glTextureStorage2D
+#define glTextureSubImage2D om_glTextureSubImage2D
+#define glTextureParameteri om_glTextureParameteri
+#define glTextureParameterf om_glTextureParameterf
+#define glBindTextureUnit om_glBindTextureUnit
+#define glGenerateTextureMipmap om_glGenerateTextureMipmap
+
+#define glClearNamedFramebufferfv om_glClearNamedFramebufferfv
+#define glClearNamedFramebufferfi om_glClearNamedFramebufferfi
+#define glReadnPixels om_glReadnPixels
+
+int gl_load(void);
+void gl_debug_output(void);
+unsigned int gl_program(const char *, const char *, const char *);
+
+#else
+
 #include <SDL3/SDL_opengl.h>
 
 /* GL 1.0 / 1.1's, loaded too (nothing linked against libGL: SDL finds the driver's) */
@@ -218,4 +299,5 @@ void gl_debug_output(void);
 /* a program from vertex and fragment shader sources (errors printed); 0 on failure */
 unsigned int gl_program(const char *vs, const char *fs, const char *name);
 
+#endif /* !__EMSCRIPTEN__ */
 #endif
