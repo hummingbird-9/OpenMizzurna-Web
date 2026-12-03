@@ -178,18 +178,50 @@
       canvas: canvasElement,
       setStatus,
       onRuntimeInitialized() {
-        /* The browser archive excludes movies, but its original library manifest
-           still lists them. Remove those entries after Emscripten has mounted the
-           split data packages and before C validates the library. */
+        /* Emscripten has mounted all twelve split data packages before this hook.
+           The browser bundle intentionally excludes movies, so remove only those
+           manifest entries before the C library validator runs. */
         try {
+          const fs = globalThis.FS;
+          if (!fs || typeof fs.readFile !== "function" || typeof fs.writeFile !== "function") {
+            throw new Error("Emscripten FS is not exposed on the page");
+          }
           const manifestPath = "/library/manifest.txt";
-          const manifest = FS.readFile(manifestPath, { encoding: "utf8" });
+          const manifest = fs.readFile(manifestPath, { encoding: "utf8" });
           const lines = manifest.split(/\r?\n/);
-          const kept = lines.filter(line => !/^file [0-9]+ movies\//.test(line));
-          const skipped = lines.length - kept.length;
-          if (skipped > 0) {
-            FS.writeFile(manifestPath, kept.join("\n"));
-            console.info(`OpenMizzurna: omitted ${skipped} movie entries from the browser library manifest.`);
+          const kept = [];
+          const omittedMovies = [];
+          const missingOtherFiles = [];
+
+          for (const line of lines) {
+            const match = line.match(/^file ([0-9]+) (.+)$/);
+            if (!match) {
+              kept.push(line);
+              continue;
+            }
+            const relativePath = match[2];
+            if (relativePath.startsWith("movies/")) {
+              omittedMovies.push(relativePath);
+              continue;
+            }
+            try {
+              const info = fs.stat("/library/" + relativePath);
+              if (info.size !== Number(match[1])) {
+                missingOtherFiles.push(relativePath + " (size mismatch)");
+              }
+            } catch (_) {
+              missingOtherFiles.push(relativePath + " (missing)");
+            }
+            kept.push(line);
+          }
+
+          if (omittedMovies.length) {
+            fs.writeFile(manifestPath, kept.join("\n"));
+          }
+          console.info(`OpenMizzurna: omitted ${omittedMovies.length} movie entries from the browser manifest.`);
+          if (missingOtherFiles.length) {
+            console.error("OpenMizzurna: missing or damaged non-movie files:", missingOtherFiles.slice(0, 30));
+            showError(`Bundled data is incomplete: ${missingOtherFiles.length} non-movie files are missing or damaged.`);
           }
         } catch (error) {
           console.error("OpenMizzurna: failed to prepare the bundled library manifest.", error);
@@ -219,6 +251,6 @@
       showError("Game startup error — open the browser console for details.");
     });
   </script>
-  <script async src="./openmizzurna.js"></script>
+  <script async src="./openmizzurna.js?v=bc2b13430bf7"></script>
 </body>
 </html>
