@@ -177,6 +177,26 @@
       },
       canvas: canvasElement,
       setStatus,
+      onRuntimeInitialized() {
+        /* The browser archive excludes movies, but its original library manifest
+           still lists them. Remove those entries after Emscripten has mounted the
+           split data packages and before C validates the library. */
+        try {
+          const manifestPath = "/library/manifest.txt";
+          const manifest = FS.readFile(manifestPath, { encoding: "utf8" });
+          const lines = manifest.split(/\r?\n/);
+          const kept = lines.filter(line => !/^file [0-9]+ movies\//.test(line));
+          const skipped = lines.length - kept.length;
+          if (skipped > 0) {
+            FS.writeFile(manifestPath, kept.join("\n"));
+            console.info(`OpenMizzurna: omitted ${skipped} movie entries from the browser library manifest.`);
+          }
+        } catch (error) {
+          console.error("OpenMizzurna: failed to prepare the bundled library manifest.", error);
+          showError("Bundled game data error — open the browser console for details.");
+          throw error;
+        }
+      },
       totalDependencies: 0,
       monitorRunDependencies(left) {
         this.totalDependencies = Math.max(this.totalDependencies, left);
