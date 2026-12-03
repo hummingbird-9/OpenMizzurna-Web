@@ -184,11 +184,11 @@
         try {
           const path = "/library/manifest.txt";
           const manifest = FS.readFile(path, { encoding: "utf8" });
-          const lines = manifest.split(/\\r?\\n/);
-          const kept = lines.filter(line => !/^file [0-9]+ movies\\//.test(line));
+          const lines = manifest.split(/\r?\n/);
+          const kept = lines.filter(line => !/^file [0-9]+ movies\//.test(line));
           const skipped = lines.length - kept.length;
           if (skipped) {
-            FS.writeFile(path, kept.join("\\n"));
+            FS.writeFile(path, kept.join("\n"));
             console.info(`OpenMizzurna: skipped ${skipped} movie entries omitted from the web build.`);
           }
         } catch (error) {
