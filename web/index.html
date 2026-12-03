@@ -157,7 +157,7 @@
     }
 
     function setStatus(message) {
-      const match = message.match(/([^(]+)\\((\\d+(?:\\.\\d+)?)\\/(\\d+)\\)/);
+      const match = message.match(/([^(]+)\((\d+(?:\.\d+)?)\/(\d+)\)/);
       if (match) {
         statusElement.textContent = match[1].trim();
         progressElement.max = Number(match[3]);
@@ -172,7 +172,7 @@
       print(...args) {
         const line = args.join(" ");
         console.log(line);
-        outputElement.value += line + "\\n";
+        outputElement.value += line + "\n";
         outputElement.scrollTop = outputElement.scrollHeight;
       },
       canvas: canvasElement,
